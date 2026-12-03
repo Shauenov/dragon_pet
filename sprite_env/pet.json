@@ -1,0 +1,57 @@
+{
+  "name": "Дракончик",
+  "frameSize": 256,
+  "anchor": [128, 244],
+
+  "animations": [
+    {"name": "idle",      "fps": 3,  "loop": true,  "description": "Покой: дышит, моргает, шевелит ушками и хвостом"},
+    {"name": "run_right", "fps": 8,  "loop": true,  "description": "Перебежка вправо"},
+    {"name": "run_left",  "fps": 8,  "loop": true,  "description": "Перебежка влево"},
+    {"name": "wave",      "fps": 5,  "loop": false, "description": "Приветствие: машет лапой"},
+    {"name": "jump",      "fps": 7,  "loop": false, "description": "Прыжок: пытается взлететь, машет крыльями и приземляется"},
+    {"name": "fail",      "fps": 3,  "loop": false, "description": "Неудача: прижимает ушки, сворачивается клубком и расправляется"},
+    {"name": "wait",      "fps": 2,  "loop": true,  "description": "Ожидание: умоляющие глаза, наклон головы"},
+    {"name": "inspect",   "fps": 3,  "loop": false, "description": "Проверка результата: наклоняется и осматривает"},
+    {"name": "eat",       "fps": 4,  "loop": true,  "description": "Занятость: держит и ест рыбку"},
+    {"name": "toss_fish", "fps": 8,  "loop": false, "description": "Подбрасывает рыбку, ловит и довольно обнимает"},
+    {"name": "fly_right", "fps": 10, "loop": true,  "description": "Полёт вправо"},
+    {"name": "fly_left",  "fps": 10, "loop": true,  "description": "Полёт влево"},
+    {"name": "hover",     "fps": 10, "loop": true,  "description": "Парит на месте, лицом к нам"},
+    {"name": "takeoff",   "fps": 8,  "loop": false, "description": "Взлёт с места"},
+    {"name": "land",      "fps": 8,  "loop": false, "description": "Приземление"},
+    {"name": "look",      "fps": 6,  "loop": true,  "description": "Взгляд: 16 направлений (кадр = направление)"},
+    {"name": "fish_hug",  "fps": 3,  "loop": false, "description": "Обнимает рыбку и довольно жмурится"}
+  ],
+
+  "states": {
+    "idle":     {"label": "Покой",          "play": ["idle"]},
+    "greeting": {"label": "Привет",         "play": ["wave", "idle"]},
+    "thinking": {"label": "Думает",         "play": ["look"]},
+    "working":  {"label": "Работает",       "play": ["eat"]},
+    "waiting":  {"label": "Ждёт тебя",      "play": ["wait"]},
+    "reviewing":{"label": "Проверяет",      "play": ["inspect", "idle"]},
+    "error":    {"label": "Ошибка",         "play": ["fail", "idle"]},
+    "success":  {"label": "Готово",         "play": ["toss_fish", "fish_hug", "idle"]}
+  },
+
+  "codex": {
+    "_comment": "Ряды 1–9 — официальный формат 1536×1872 (загрузка в ChatGPT). Все 11 рядов (плюс два ряда взгляда) — расширенный 1536×2288 (взгляд за курсором).",
+    "outputs": {"codex_pet.png": 11, "codex_pet_1872.png": 9},
+    "frame": [192, 208],
+    "cols": 8,
+    "margin": 3,
+    "rows": [
+      {"state": "Покой",       "frames": [["idle", [0, 1, 2, 3, 4, 5]]]},
+      {"state": "Бег вправо",  "frames": [["run_right", [0, 1, 2, 3, 0, 1, 2, 3]]]},
+      {"state": "Бег влево",   "frames": [["run_left", [0, 1, 2, 3, 0, 1, 2, 3]]]},
+      {"state": "Приветствие", "frames": [["wave", [0, 1, 2, 5]]]},
+      {"state": "Прыжок",      "frames": [["jump", [0, 1, 2, 4, 5]]]},
+      {"state": "Неудача",     "frames": [["fail", [0, 1, 2, 3, 4, 4, 5, 6]]]},
+      {"state": "Ожидание",    "frames": [["wait", [0, 1, 2, 3, 0, 1]]]},
+      {"state": "Работа",      "frames": [["eat", [0, 1, 2, 3, 4, 5]]]},
+      {"state": "Проверка",    "frames": [["inspect", [0, 1, 2, 3, 4, 5]]]},
+      {"state": "Взгляд 1–8",  "frames": [["look", [0, 1, 2, 3, 4, 5, 6, 7]]]},
+      {"state": "Взгляд 9–16", "frames": [["look", [8, 9, 10, 11, 12, 13, 14, 15]]]}
+    ]
+  }
+}

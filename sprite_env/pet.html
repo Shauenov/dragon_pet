@@ -13,6 +13,7 @@ button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 label{display:flex;align-items:center;gap:6px;padding:6px 4px}
 </style></head><body>
 <div id="stage"><canvas id="pet"></canvas></div>
+<div class="bar" id="ai"><b>Состояние ИИ:</b></div>
 <div class="bar" id="bar"></div>
 <div class="bar"><label><input type="checkbox" id="auto" checked> сам по себе</label>
 <label><input type="checkbox" id="eyes" checked> следит за курсором</label></div>
@@ -22,7 +23,7 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'), cv=$('pet'), ctx=cv.getContext('2d');
 const BUTTONS={idle:'Покой',wave:'Привет',jump:'Прыжок',fail:'Неудача',wait:'Ожидание',eat:'Ест рыбку',
   toss_fish:'Подбросить рыбку',fish_hug:'Обнять рыбку',inspect:'Проверка',run:'Перебежка',fly:'Полёт',look:'Взгляд по кругу'};
-let M,img,anim='idle',t0=0,x=0,dir=1,target=null,queue=[],mouse=null,lockLook=false;
+let M,img,anim='idle',t0=0,x=0,dir=1,target=null,queue=[],mouse=null,lockLook=false,aiState=null;
 
 fetch('out/manifest.json').then(r=>r.json()).then(m=>{
   M=m; cv.width=m.frameWidth; cv.height=m.frameHeight;
@@ -33,7 +34,16 @@ function play(name,{then}={}){anim=name;t0=performance.now();queue=then?[...then
 function status(){$('st').textContent='Сейчас: '+(M.animations[anim]?.description||anim);
   document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.a===anim||(b.dataset.a==='run'&&anim.startsWith('run'))||(b.dataset.a==='fly'&&/fly|hover|takeoff|land/.test(anim))));}
 
-function act(a){
+// состояние ИИ из manifest.states: первая анимация играет, остальные — по очереди после неё
+function setState(name){
+  const st=M.states?.[name]; if(!st) return console.warn('нет состояния',name);
+  target=null; aiState=name; const [first,...rest]=st.play;
+  play(first,{then:rest.length?rest:null}); markAi();
+}
+function markAi(){document.querySelectorAll('#ai button').forEach(b=>b.classList.toggle('on',b.dataset.s===aiState))}
+window.pet={setState,states:()=>Object.keys(M.states||{})};
+
+function act(a){aiState=null;markAi();
   if(a==='toss_fish'){target=null;play('toss_fish',{then:['fish_hug','fish_hug','idle']});status();return}
   target=null;
   if(a==='run'){runTo(Math.random()*(stage.clientWidth-cv.clientWidth));return}
@@ -47,12 +57,14 @@ function flyTo(tx){target=null;play('takeoff',{then:[()=>{target={x:tx,speed:200
 function next(){
   const n=queue.shift(); lockLook=false;
   if(typeof n==='function') n(); else play(n||'idle');
+  if(anim==='idle'&&!queue.length&&aiState){aiState=null;markAi()}
 }
 
 function start(){
   x=(stage.clientWidth-cv.clientWidth)/2;
+  for(const [k,v] of Object.entries(M.states||{})){const b=document.createElement('button');b.textContent=v.label||k;b.dataset.s=k;b.onclick=()=>setState(k);$('ai').append(b)}
   for(const [k,v] of Object.entries(BUTTONS)){const b=document.createElement('button');b.textContent=v;b.dataset.a=k;b.onclick=()=>act(k);$('bar').append(b)}
-  stage.onclick=e=>{const r=cv.getBoundingClientRect();
+  stage.onclick=e=>{aiState=null;markAi();const r=cv.getBoundingClientRect();
     if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom) act('wave');
     else runTo(Math.max(0,Math.min(stage.clientWidth-cv.clientWidth,e.clientX-stage.getBoundingClientRect().left-cv.clientWidth/2)));};
   stage.onmousemove=e=>{mouse={x:e.clientX,y:e.clientY,t:performance.now()}};
@@ -84,7 +96,7 @@ function loop(now){
     row=M.animations.look.row; f=Math.round(ang/(Math.PI/8))%16;
   }
   // самостоятельное поведение
-  if($('auto').checked&&anim==='idle'&&!target&&now>nextAuto&&!(mouse&&now-mouse.t<2500)){
+  if($('auto').checked&&!aiState&&anim==='idle'&&!target&&now>nextAuto&&!(mouse&&now-mouse.t<2500)){
     act(AUTO[Math.floor(Math.random()*AUTO.length)]); nextAuto=now+4000+Math.random()*5000;
   }
   if(anim!=='idle') nextAuto=Math.max(nextAuto,now+3000);

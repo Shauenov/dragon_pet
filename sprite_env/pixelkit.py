@@ -126,6 +126,21 @@ def touches_edge(frame):
     return bool(al[0].any() or al[-1].any() or al[:, 0].any() or al[:, -1].any())
 
 
+def save_frames(name, frames, frames_dir):
+    """Записать кадры анимации как frames_dir/<name>_NN.png, удалив старые кадры
+    этой анимации (их могло быть больше). Возвращает кадры, касающиеся края."""
+    os.makedirs(frames_dir, exist_ok=True)
+    for f in os.listdir(frames_dir):
+        if f.startswith(name + '_') and f[len(name) + 1:-4].isdigit():
+            os.remove(os.path.join(frames_dir, f))
+    bad = []
+    for i, fr in enumerate(frames):
+        if touches_edge(fr):
+            bad.append(f'{name}_{i:02d}')
+        Image.fromarray(fr, 'RGBA').save(os.path.join(frames_dir, f'{name}_{i:02d}.png'))
+    return bad
+
+
 def export(anims, out_dir, name='sprite', anchor=None, extra=None):
     """anims: список (имя, [RGBA-кадры HxWx4], fps, loop, описание).
 

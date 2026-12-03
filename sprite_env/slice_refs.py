@@ -5,8 +5,10 @@
 сидящего дракончика совпадал на всех листах, и ставится в ячейку
 по нижнему центру (лапы на одной линии).
 
+Пишет кадры в sprite_env/out/frames и пересобирает питомца через build.py.
+Сценку с рыбкой (toss_fish, fish_hug) делает add_fish_scene.py.
+
 Запуск:  python sprite_env/slice_refs.py
-Результат: sprite_env/out/{frames,sheets,atlas.png,manifest.json}
 """
 import os
 import sys
@@ -16,6 +18,7 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(__file__))
+import build  # noqa: E402
 import pixelkit as pk  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +28,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 CELL = 256          # размер кадра в атласе
 SIT_H = 150         # рост сидящего дракончика в кадре, px
 FLOOR = CELL - 12   # линия пола (низ лап)
-BG_TOL = 34         # насколько пиксель может отличаться от белого, чтобы считаться фоном
+BG_TOL = 34
+SHEETS = ('1.webp', '2.webp', '3.webp')  # полёт, действия, взгляд         # насколько пиксель может отличаться от белого, чтобы считаться фоном
 
 
 def bands(profile, min_gap):
@@ -120,6 +124,10 @@ def place(fr, scale, dy=0):
 
 
 def main():
+    missing = [f for f in SHEETS if not os.path.exists(os.path.join(REFS, f))]
+    if missing:
+        sys.exit(f'Нет {", ".join(missing)} в refs/. Без них нарезку не повторить: '
+                 'готовые кадры лежат в out/frames, для сборки хватит python sprite_env/build.py')
     s1 = cut_grid('1.webp', 5, 6)   # полёт
     s2 = cut_grid('2.webp', 8, 4)   # действия
     s3 = cut_grid('3.webp', 4, 4)   # взгляд, 16 направлений
@@ -134,44 +142,36 @@ def main():
         return [place(sheet[r][c], scale, -lift) for r, c in cells]
 
     FLY = 40  # высота парения в полёте
-    anims = [
+    # скорость, зацикленность и описания анимаций — в pet.json
+    anims = {
         # --- лист 2
-        ('idle', seq(s2, k2, [(0, 0), (0, 1), (0, 0), (0, 3), (0, 0), (0, 2), (0, 0)]), 3, True,
-         'Покой: дышит, моргает, шевелит ушками и хвостом'),
-        ('run_right', seq(s2, k2, [(1, i) for i in range(4)]), 8, True, 'Перебежка вправо'),
-        ('run_left', seq(s2, k2, [(2, i) for i in range(4)]), 8, True, 'Перебежка влево'),
-        ('wave', seq(s2, k2, [(3, 0), (3, 1), (3, 2), (3, 1), (3, 2), (3, 3)]), 5, False,
-         'Приветствие: машет лапой'),
-        ('jump', seq(s2, k2, [(4, 0)]) + [place(s2[4][1], k2, -25), place(s2[4][2], k2, -45),
+        'idle': seq(s2, k2, [(0, 0), (0, 1), (0, 0), (0, 3), (0, 0), (0, 2), (0, 0)]),
+        'run_right': seq(s2, k2, [(1, i) for i in range(4)]),
+        'run_left': seq(s2, k2, [(2, i) for i in range(4)]),
+        'wave': seq(s2, k2, [(3, 0), (3, 1), (3, 2), (3, 1), (3, 2), (3, 3)]),
+        'jump': seq(s2, k2, [(4, 0)]) + [place(s2[4][1], k2, -25), place(s2[4][2], k2, -45),
                                          place(s2[4][2], k2, -35), place(s2[4][1], k2, -15)]
-         + seq(s2, k2, [(4, 3), (4, 0)]), 7, False,
-         'Прыжок: пытается взлететь, машет крыльями и приземляется'),
-        ('fail', seq(s2, k2, [(5, 0), (5, 1), (5, 2), (5, 2), (5, 2), (5, 3), (0, 0)]), 3, False,
-         'Неудача: прижимает ушки, сворачивается клубком и расправляется'),
-        ('wait', seq(s2, k2, [(6, 0), (6, 1), (6, 0), (6, 1)]), 2, True,
-         'Ожидание: умоляющие глаза, наклон головы'),
-        ('inspect', seq(s2, k2, [(6, 0), (6, 2), (6, 3), (6, 2), (6, 3), (6, 0)]), 3, False,
-         'Проверка результата: наклоняется и осматривает'),
-        ('eat', seq(s2, k2, [(7, 0), (7, 2), (7, 3), (7, 2), (7, 3), (7, 0)]), 4, True,
-         'Занятость: держит и ест рыбку'),
-        ('toss_fish', seq(s2, k2, [(7, 0), (7, 1), (7, 1), (7, 0), (7, 2), (7, 3)]), 4, False,
-         'Подбрасывает рыбку и ловит'),
+        + seq(s2, k2, [(4, 3), (4, 0)]),
+        'fail': seq(s2, k2, [(5, 0), (5, 1), (5, 2), (5, 2), (5, 2), (5, 3), (0, 0)]),
+        'wait': seq(s2, k2, [(6, 0), (6, 1), (6, 0), (6, 1)]),
+        'inspect': seq(s2, k2, [(6, 0), (6, 2), (6, 3), (6, 2), (6, 3), (6, 0)]),
+        'eat': seq(s2, k2, [(7, 0), (7, 2), (7, 3), (7, 2), (7, 3), (7, 0)]),
+        # toss_fish и fish_hug делает add_fish_scene.py
         # --- лист 1 (полёт)
-        ('fly_right', seq(s1, k1, [(0, i) for i in range(6)], FLY), 10, True, 'Полёт вправо'),
-        ('fly_left', seq(s1, k1, [(1, i) for i in range(6)], FLY), 10, True, 'Полёт влево'),
-        ('hover', seq(s1, k1, [(2, i) for i in range(6)], FLY), 10, True, 'Парит на месте, лицом к нам'),
-        ('takeoff', [place(s1[3][i], k1, -int(FLY * i / 5)) for i in range(6)], 8, False,
-         'Взлёт с места'),
-        ('land', [place(s1[4][i], k1, -int(FLY * (5 - i) / 5)) for i in range(6)], 8, False,
-         'Приземление'),
-    ]
-    # --- лист 3: 16 направлений взгляда (по строкам слева направо)
-    look = [place(s3[r][c], k3) for r in range(4) for c in range(4)]
-    anims.append(('look', look, 6, True, 'Взгляд: 16 направлений (кадр = направление)'))
+        'fly_right': seq(s1, k1, [(0, i) for i in range(6)], FLY),
+        'fly_left': seq(s1, k1, [(1, i) for i in range(6)], FLY),
+        'hover': seq(s1, k1, [(2, i) for i in range(6)], FLY),
+        'takeoff': [place(s1[3][i], k1, -int(FLY * i / 5)) for i in range(6)],
+        'land': [place(s1[4][i], k1, -int(FLY * (5 - i) / 5)) for i in range(6)],
+        # --- лист 3: 16 направлений взгляда (по строкам слева направо)
+        'look': [place(s3[r][c], k3) for r in range(4) for c in range(4)],
+    }
 
-    pk.set_frame_size(CELL)
-    bad = pk.export(anims, OUT, name='Дракончик', anchor=(CELL // 2, FLOOR))
+    bad = []
+    for name, frames in anims.items():
+        bad += pk.save_frames(name, frames, os.path.join(OUT, 'frames'))
     print('frames touching edge:', bad or 'none')
+    build.main()
 
 
 if __name__ == '__main__':

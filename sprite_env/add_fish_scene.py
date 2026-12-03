@@ -5,12 +5,11 @@
 получается плавным и законченным: взял → посмотрел → подбросил → следит →
 поймал → обнял → довольно зажмурился.
 
-Дописывает/заменяет анимации в уже собранном sprite_env/out
-(остальные анимации берутся из out/frames без изменений).
+Перезаписывает кадры toss_fish и fish_hug в sprite_env/out/frames
+(остальные кадры не трогает) и пересобирает питомца через build.py.
 
 Запуск:  python sprite_env/add_fish_scene.py
 """
-import json
 import math
 import os
 import sys
@@ -20,6 +19,7 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(__file__))
+import build  # noqa: E402
 import pixelkit as pk  # noqa: E402
 from slice_refs import CELL, FLOOR, SIT_H, REFS, OUT, cut_grid, body_bottom, place  # noqa: E402
 
@@ -69,17 +69,6 @@ def stamp(canvas, fish, cx, cy, angle):
     return canvas
 
 
-def load_existing():
-    with open(os.path.join(OUT, 'manifest.json'), encoding='utf-8') as fh:
-        man = json.load(fh)
-    anims = []
-    for name, a in sorted(man['animations'].items(), key=lambda kv: kv[1]['row']):
-        frames = [np.array(Image.open(os.path.join(OUT, 'frames', f'{name}_{i:02d}.png')).convert('RGBA'))
-                  for i in range(a['frames'])]
-        anims.append([name, frames, a['fps'], a['loop'], a.get('description', '')])
-    return man, anims
-
-
 def main():
     strip = cut_grid('fish_toss_strip.webp', 1, 8)[0]
     k = SIT_H / body_bottom(strip[0])
@@ -116,29 +105,13 @@ def main():
     # «доволен рыбкой»: обнимает, жмурится, ведёт носом
     hug_loop = [P(hug), P(hug), P(happy), P(happy), P(happy), P(hug), P(hold), P(hold)]
 
-    new = {
-        'toss_fish': (toss, 8, False, 'Подбрасывает рыбку, ловит и довольно обнимает'),
-        'fish_hug': (hug_loop, 3, False, 'Обнимает рыбку и довольно жмурится'),
-    }
-
-    man, anims = load_existing()
-    names = [a[0] for a in anims]
-    for name, (frames, fps, loop, desc) in new.items():
-        if name in names:
-            anims[names.index(name)] = [name, frames, fps, loop, desc]
-        else:
-            anims.append([name, frames, fps, loop, desc])
-
-    # убрать старые кадры заменённых анимаций (их могло быть больше)
-    for name in new:
-        for f in os.listdir(os.path.join(OUT, 'frames')):
-            if f.startswith(name + '_') and f[len(name) + 1:-4].isdigit():
-                os.remove(os.path.join(OUT, 'frames', f))
-
-    pk.set_frame_size(CELL)
-    bad = pk.export([tuple(a) for a in anims], OUT, name=man['name'], anchor=tuple(man['anchor']))
+    # скорость и описание — в pet.json
+    bad = []
+    for name, frames in (('toss_fish', toss), ('fish_hug', hug_loop)):
+        bad += pk.save_frames(name, frames, os.path.join(OUT, 'frames'))
     print('scale', round(k, 3), '| toss frames', len(toss))
     print('frames touching edge:', bad or 'none')
+    build.main()
 
 
 if __name__ == '__main__':
